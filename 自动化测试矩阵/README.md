@@ -2,7 +2,7 @@
 
 > **性质：操作说明（权威，随工具维护）** —— 讲**怎么跑**；测试结论看 [兼容性总表.md](兼容性总表.md)。
 
-> **给子代理**：你只需要会跑 `03-自动化测试矩阵/run.sh` 这一个文件。
+> **给子代理**：你只需要会跑 `自动化测试矩阵/run.sh` 这一个文件。
 > 不要手改设备状态 —— 用例内部自己会 setup/teardown。
 
 ---
@@ -20,33 +20,27 @@
 | `./run.sh --with-dt` | 额外跑**可选组 TD**（宿主侧失败注入，默认不跑、不影响计数） | 改过 `uv_dt_orig()` 之后 |
 | `./build.sh` | **不是测试** —— 从源码编译 `.ko` 并按 `module.prop` 打包 zip | **改过源码/脚本后必须先跑它**，否则测的还是旧包 |
 | `dev/*.sh` | 设备侧**原子操作**（snap / apply / set / route / softreboot…），被 `run.sh` 调用 | 手工排查时单独调（见 §4） |
-| `dt_inject/` | 可选组 TD 的测试资产（13 例断言 + 哨兵，位置无关） | 算法层改动后的秒级验证 |
+| `./dt_inject/` | 可选组 TD 的测试资产（13 例断言 + 哨兵，自包含基线，位置无关） | 算法层改动后的秒级验证 |
+| `dev/webui_host_smoke.sh` | 宿主侧 WebUI 协议、公式派生与 `features.sh` 离线冒烟（18 项断言） | 修改 `webui.sh`/`lib/*.sh` 后秒级验证 |
 | `手机测试环境准备/` | 越狱环境套件：`ghostlock-越狱工具/`（CLI + profile 生成器 + 各内核 profiles）、`恢复到手机.sh` | 双清/换 ROM/换内核后恢复；**本内核没有 profile 时用它现场生成** |
 
 > **本目录只有一个测试入口：`run.sh`。** 判定标准：文件头写着「唯一入口」，且 `./run.sh --list` 能列出全部用例。
-> 命名形似入口的其它文件（历年出现过跑分器副本、子集副本、边缘矩阵执行器等）一律视为历史遗留 ——
-> 需要旧版时到 `01-模块历史版本归档/会话遗留-20261005/` 找。
+> 命名形似入口的其它文件（历年出现过跑分器副本、子集副本、边缘矩阵执行器等）已移出当前工作区。
 
 ---
 
-## 0. 被测模块：**v11**（versionCode 34）
+## 0. 被测模块：**v12.2**（versionCode 37）
 
-本框架测的是 **`02-当前最新构建/一加13解容-v11.zip`**（version=11 / versionCode=34；
-构建 md5 见每次报告头部，2026-10-05 全量验证时为 `87c59ee7b5335a4ca5afc248d5d6f00b`）。
+本框架测的是 **`一加13解容-v12.2.zip`**（`version=12.2` / `versionCode=37`，md5 `83f4003a17c369f15e828f290fefe435`；`uv2800.ko` md5 `a0b5616f3942eb80da5ad21b92137527`）。
 
-> **命名说明**：v11 是大版本命名，只递增 `versionCode`；旧的 v11.0/v11.1/v11.2 包已全部归档到
-> `01-模块历史版本归档/历史zip/`（清单见该目录 `MANIFEST-v11系列.txt`）。
->
-> **`.ko` 自 v11 起逐字节未变**（md5 `7b75bdd90502eca14dc7f4e7509f528b`），历史版本改的都是脚本：
-> ① `post-fs-data.sh`/`late-load.sh` 在 insmod 后把内核自报的 `profile=[...]` 落盘到 `uv2800.log`
-> （dmesg 约 10 分钟就被冲掉，跨 ROM 矩阵原本拿不到）；
-> ② `late-load.sh` 接入公共日志（此前只有裸 echo，越狱路线日志里看不到它执行过）。
-> 因此**审计报告里对内核模块二进制的全部结论（§2/§3/§3c）原样适用**。
+> **v12 → v12.2 关键演进**：
+> ① **内核模块（`uv2800.c`）**：从单表/2 探针演进为 **6 个 kprobe + 4 处指令字校验 + `uv_unregister_all()` 失败回滚 + ColorOS 15 / 16·17 双 Profile 自适应**；`v12.1` 增加 `uv_kprobe_sym()`、按 `current` 线程指针隔离与 `uv_initialized` 保护（支持 `resume=0` 加载期旁路）；`v12.2` 拆分 `uv_adsp_read_busy` / `uv_adsp_write_busy` 原子锁，并将 `GAUGE_TERM_VOLTAGE` votable 对齐 `V_s`（解决 `keep_soc_2` 在 `2800mV` 下把 `ui_soc` 死锁在 `2%` 直至 `~2600mV` 才关机的缺陷），同时保留 `TARGET_TERM_VOLTAGE` 与 ADSP 路径为派生学习值 `T`。
+> ② **用户态与 WebUI**：拆分为 `restore.sh`（取代早期 `action.sh`）、`lib/{common,lock,route,features,verify}.sh`、`webui.sh`（`run-bg` 独立 tag + 原子落盘）与 `webroot/*`；新增真实电量与 1% 超级省电独立开关及 `bs`/`mms` 双源 FCC 读取缓存。
 
 **改了源码后必须先重新构建**，否则测的还是旧包：
 
 ```sh
-cd <WORKSPACE>/03-自动化测试矩阵
+cd <WORKSPACE>/自动化测试矩阵
 ./build.sh                 # 从当前源码编译 .ko + 按 module.prop 打包（覆盖前自动备份 .prev）
 ```
 
@@ -57,7 +51,7 @@ cd <WORKSPACE>/03-自动化测试矩阵
 矩阵依赖**手机上的文件**（`/data/local/tmp/ghostlock`、`profile.bin`、
 `/data/adb/uv2800_backup/` 等），而这些都在 `/data` 与 `/sdcard` —— **双清会全部清掉**。
 
-`03-自动化测试矩阵/手机测试环境准备/` **只保留矩阵运行必需的两个文件**（296 KB，md5 已校验）：
+`自动化测试矩阵/手机测试环境准备/` **只保留矩阵运行必需的两个文件**（296 KB，md5 已校验）：
 
 | 文件 | 恢复到 | 用途 |
 |---|---|---|
@@ -70,7 +64,7 @@ cd <WORKSPACE>/03-自动化测试矩阵
 双清后一键恢复（**前提：已重新 root + 装好 KSU APK**）：
 
 ```sh
-cd 03-自动化测试矩阵/手机测试环境准备
+cd 自动化测试矩阵/手机测试环境准备
 ./恢复到手机.sh --dry-run   # 先看要干什么
 ./恢复到手机.sh             # 推回 ghostlock + profile.bin 并校验 md5
 ```
@@ -80,7 +74,7 @@ cd 03-自动化测试矩阵/手机测试环境准备
 ## 1. 快速开始
 
 ```sh
-cd <WORKSPACE>/03-自动化测试矩阵
+cd <WORKSPACE>/自动化测试矩阵
 
 ./run.sh --list            # 先看有哪些用例（第三列是路线适用性）
 ./run.sh T1 T2 T6          # 只跑指定组（快，不重启，约 2~3 分钟）
@@ -123,7 +117,7 @@ cd <WORKSPACE>/03-自动化测试矩阵
 | `UV_SERIAL` | 自动取第一个 USB 设备 | 设备序列号 |
 | `UV_ROUTE` | **自动判定** | 强制启动路线：`standard` / `late-load`。自动判定失败（日志里两个标记都没有）时会要求你显式指定 |
 | `UV_FLOOR` | **`3060`** | ADSP 派生用的 floor。**规格值 = 3060**（= 新机原厂关机电压 = 电量计模型计数下限） |
-| `UV_ZIP` | **`02-当前最新构建/一加13解容-v11.zip`** | **被测构建**（v11 / versionCode 34）。设备版本 ≠ 此 zip 版本时，框架会自动卸载重装 |
+| `UV_ZIP` | **`一加13解容-v12.2.zip`** | **被测构建**（v12.2 / versionCode 37）。设备版本 ≠ 此 zip 版本时，框架会自动卸载重装 |
 
 **退出码**：`0` = 全 PASS 或全 SKIP；`1` = 有 FAIL。
 **结果**：`results/<时间戳>/{report.json, report.jsonl, report.md, logs/}`
@@ -253,8 +247,7 @@ done
 
 ❌ **常见误读（算不出终止电压）**：查 `deep_spec,term_coeff` 表、用 `deep_dischg_counts` 去比较、并以为"C15 后期=3350"。
 `term_coeff` **只喂 ratio，不是电压来源**；3350 是模块旧版算错后写进 IC 的值，不是原厂值。
-✅ 正确算法（驱动 `ddrc_strategy`，已代码级证实，详见 `../docs/证据/AUDIT-uv2800-v11-独立审计.md` §15 与
-`../docs/证据/故障档案/ISSUE-uv2800-DT兜底值错误(3250vs3350).md` §6.2）：
+✅ 正确算法（驱动 `ddrc_strategy`，已代码级证实，详见 `../项目文档.md` §5 与 `../逆向脚本与产物/实验记录/）：
 
 ```
 ratio   = 10 × deep_dischg_counts / cc        （cc = battery_cc = 循环次数）
@@ -265,7 +258,7 @@ index_t = 温度与 oplus,temp_range[-50,100,350] 比较（≤ 归下档）→ c
 ```
 
 **跨 ROM 实测差异（2026-10-05）**：C17 的 `min/low/mid_low` 三张表比 C16 **更低**（如 min 行 3 由 `(1000,3200,3250)` 变 `(1000,3150,3200)`），
-`mid/mid_high/high` 相同 ⇒ **必须动态读表**，任何硬编码都会在 C17 上算错。C17 当前表已存档 `05-逆向脚本与产物/DT表/C17.0.0.101/`。
+`mid/mid_high/high` 相同 ⇒ **必须动态读表**，任何硬编码都会在 C17 上算错。C17 当前表已存档 `逆向脚本与产物/DT表/C17.0.0.101/`。
 
 ```sh
 # 设备侧转储 + 手工核对（工具在 dev/ 下）
@@ -344,7 +337,7 @@ adb shell 'su -c "sh /data/local/tmp/uvtest/dtterm.sh"'   # 打印 term_coeff（
 >
 > | 路径 | 重启后 `vbat_uv` | 为什么 |
 > |---|---|---|
-> | **① 标准流程：先点「执行」→ 再卸载 → 重启** | **原厂值（本机 3250）** ✓ | 「执行」(`action.sh`) 已读实时 DT 算原值**写回电量计**并置 `skip`；KSU 卸载只是打 `remove` 标记，模块继续加载到下次开机，期间值也不变 |
+> | **① 标准流程：先点「恢复原厂」→ 再卸载 → 重启** | **原厂值（本机 3250）** ✓ | 「恢复原厂」（`restore.sh`，早期叫 `action.sh`）已读实时 DT 算原值**写回电量计**并置 `skip`；KSU 卸载只是打 `remove` 标记，模块继续加载到下次开机，期间值也不变 |
 > | ② 直接卸载（**不**先执行，卸载前仍是解耦态） | 驱动 DT 默认 **2800** | 解耦值没被回写；模块移除后由驱动/电量计自己回到默认，之后驱动 vote 才会重新发布 DT 原厂值 |
 > | ③ 强制 `rmmod`（T7.2 用例主动做的就是这个） | **1 秒内 2800** | hook 随模块消失，驱动立即按 DT `deep_spec,uv_thr`(=2800) 重算，与 rmmod 前的值无关 |
 >
@@ -434,7 +427,7 @@ UV_DT=1 ./run.sh        # 等价
 ./run.sh TD             # 只跑这一组（只想验算法时用这个）
 ```
 
-资产在 `03-自动化测试矩阵/dt_inject/`（位置无关，整体搬移不影响运行）：
+资产在 `自动化测试矩阵/dt_inject/`（位置无关，整体搬移不影响运行）：
 
 | 文件 | 作用 |
 |---|---|
@@ -448,7 +441,7 @@ UV_DT=1 ./run.sh        # 等价
 **直接跑单个用例 / 调试**（不经过 run.sh，秒级，无需设备）：
 
 ```sh
-cd 03-自动化测试矩阵/dt_inject
+cd 自动化测试矩阵/dt_inject
 python3 gen_dt.py                 # 重建语料（会清空 dtgen/）
 python3 run_cases.py              # 跑全部 13 例并断言；退出码 0=全符合预期
 python3 run_cases.py valid rr4    # 只跑指定用例
@@ -464,8 +457,7 @@ UV_DT_LOG=/path/to/log.sh python3 run_cases.py   # 换被测文件（哨兵就�
 2. **本组（宿主侧）不覆盖 C17 运行期的选表语义** —— 它只在给定 DT 数据上验算法。
    C17 的**设备侧**运行期语义已由真机全量轮覆盖（`results/20261005-224132`，T2.2 执行后 `adsp_read`=3250 = 该 ROM 表算出的原厂值）；
    若要**静态**核对，需反编译 `ddrc_v2_strategy_register`；
-3. 基线**只有一份真机 DT**（C16 6.6.89）；跨 ROM 的 DT 差异由 `_regress_check/corpora/` 覆盖，
-   但那是取证工作区、**不随本测试携带** ⇒ 换 ROM 后若要广泛覆盖，需先跑 `fcc_verify_dtbo_tables.py` 重建语料。
+3. 基线**自包含在 `dt_inject/base/`**（真机活 DT `silicon_p_770/ddrc_strategy` 完整 6×4 网格，27 文件），不再依赖外部临时目录。
 
 > 改了 `log.sh` 的自检清单后**必须重跑**：`python3 dt_inject/gen_dt.py` 然后 `run_cases.py`（否则语料期望值与新自检不符）。
 > 设计背景、"假绿"教训、13 例逐条清单与哨兵意义见 `dt_inject/README.md`。
@@ -478,8 +470,8 @@ UV_DT_LOG=/path/to/log.sh python3 run_cases.py   # 换被测文件（哨兵就�
 |---|---|---|
 | `module_loaded` | `lsmod` | 0/1 |
 | `param_target` | `/sys/module/uv2800/parameters/uv_target_mv` | 关机电压 |
-| `param_adsp` | `.../uv_adsp_mv` | ADSP 目标（**v11 新参数**；旧版无 → `?`） |
-| `param_resume` | `.../resume` | 0 = hook 生效；1 = 恢复模式 |
+| `param_adsp` | `.../uv_adsp_mv`（与 `uv_term_mv` 互为别名） | 电量计学习终止电压 `T`（由 `uv_target_mv` 自动派生，外部直接写入会被忽略） |
+| `param_resume` | `.../resume` | 读回：`0` = hook 生效，`1` = 已旁路（写入：`1` 启用 hook，`0` 进入旁路） |
 | `adsp_read` | `.../adsp_read`（先 `echo 1` 再读） | **电量计真实 term** |
 | `vbat_uv` | `/sys/class/oplus_chg/battery/vbat_uv` | 实际关机电压 |
 | `chip_soc` / `capacity` | 电量计原始 SOC / Android 显示 | bind 后应相等 |
@@ -536,8 +528,8 @@ adb shell "su -c 'sh /data/local/tmp/uvtest/apply.sh factory'"
 | 标准启动专属（T10.x） | ✅ | ❌ 不适用 |
 
 **不覆盖（刻意排除）**：
-- **放电到自动关机测 0% 落点** —— 每次数小时，属于长测，见 `docs/历史/REFACTOR-uv2800-v10.19.md` §2.4
-- **跨版本真机**：**C15 / C16 / C17 共 5 款 ROM × 4 个内核**均有真机全量轮（最新一轮 C17.0.0.101/6.6.118 = `results/20261005-224132`，31/0/2）。
+- **放电到自动关机测 0% 落点** —— 每次数小时，属于长测，历史实测样本见 `results/放电测试-20261011/`
+- **跨版本真机**：**C15 / C16 / C17 共 5 款 ROM × 4 个内核**均有真机全量轮（含 2026-10-05 `v11` 与 2026-11-06 `v12` 回归）。
   **权威口径见 [兼容性总表.md](兼容性总表.md)**（含每格 PASS/FAIL/SKIP、空白格清单与"对外可宣称范围"）——
    **本文不再重复维护兼容性结论**，只讲怎么跑。
 - **覆盖安装** —— 未做（会改变安装状态）；**卸载已覆盖**（T7.2）
@@ -546,7 +538,7 @@ adb shell "su -c 'sh /data/local/tmp/uvtest/apply.sh factory'"
 
 ## 6. 给子代理的约束
 
-0. **被测版本是 v11**；改过源码先跑 `./build.sh`，否则测的是旧包
+0. **被测版本是 v12.2**；改过源码先跑 `./build.sh`，否则测的是旧包
 1. **只跑 `run.sh`**，不要手改设备文件（除排查外）
 2. **不要插拔充电器** —— v10.19 起全场景零插拔是核心验收项，插拔会污染结论
 3. 重启组会真的重启设备（软重启/硬重启+越狱），**跑之前确认用户没在用手机**；
