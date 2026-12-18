@@ -1,0 +1,18 @@
+[package]
+name = "uvctl"
+version = "13.0.0"
+edition = "2021"
+rust-version = "1.80"
+publish = false
+license = "GPL-2.0-only"
+
+[[bin]]
+name = "uvctl"
+path = "src/rust/main.rs"
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = true
+panic = "abort"
+strip = "symbols"

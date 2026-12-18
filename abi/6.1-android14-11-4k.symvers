@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Verified 11 GKI core symbol CRCs for 6.1-android14-11-4k (extracted from Oplus SM8650 vendor_dlkm)
+0xc2c193d2	__stack_chk_fail	vmlinux	EXPORT_SYMBOL
+0x92997ed8	_printk	vmlinux	EXPORT_SYMBOL
+0x1348649e	alt_cb_patch_nops	vmlinux	EXPORT_SYMBOL
+0x8c8569cb	kstrtoint	vmlinux	EXPORT_SYMBOL
+0x4829a47e	memcpy	vmlinux	EXPORT_SYMBOL
+0xdcb764ad	memset	vmlinux	EXPORT_SYMBOL
+0xea759d7f	module_layout	vmlinux	EXPORT_SYMBOL
+0x091a089b	param_ops_bool	vmlinux	EXPORT_SYMBOL
+0xa3b1eb1d	param_ops_int	vmlinux	EXPORT_SYMBOL
+0x0472cf3b	register_kprobe	vmlinux	EXPORT_SYMBOL
+0xeb78b1ed	unregister_kprobe	vmlinux	EXPORT_SYMBOL

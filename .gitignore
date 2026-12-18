@@ -31,8 +31,17 @@
 /自动化测试矩阵/手机测试环境准备/ghostlock-越狱工具/profiles-官方/
 /自动化测试矩阵/手机测试环境准备/设备文件/data/local/tmp/ghostlock
 
+# Rust / 内核构建产物（均为纯构建产出，不入库，由 build.sh 或 GitHub Actions 生成）
+/target/
+/build/
+/模块源目录/bin/uvctl
+/模块源目录/bin/ko/*.ko
+/编译前置/uvprobe（逆向探针模块）/*.ko
+
 # Release 产物（由 自动化测试矩阵/build.sh 或 GitHub Actions 生成）
 /一加13解容-v*.zip
+/uvctl-*.zip
+/*.zip
 
 # 备份 / 临时文件
 *.prev

@@ -1,212 +1,373 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
-<title>一加13解容 · WebUI</title>
-<link rel="stylesheet" href="style.css?v=12">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>欧加电池解容 · uvctl</title>
+  <!-- 首帧防白闪 -->
+  <style>
+    html { height: 100%; background: #f4f6f5; }
+    html[data-theme="dark"] { background: #000000; }
+    html[data-theme="light"] { background: #f4f6f5; }
+    @media (prefers-color-scheme: dark) { html:not([data-theme="light"]) { background: #000000; } }
+    body { margin: 0; height: 100%; overflow: hidden; }
+  </style>
+  <script>try{var _t=localStorage.getItem("uvctl_theme");if(_t==="dark"||_t==="light")document.documentElement.setAttribute("data-theme",_t);}catch(e){}</script>
+  <link rel="stylesheet" href="https://mui.kernelsu.org/internal/insets.css">
+  <link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
-<div class="app" id="app">
   <div class="busybar" id="busyBar" hidden><span></span></div>
 
-  <header class="top">
-    <div class="brand">
-      <div class="logo" aria-hidden="true">
-        <svg viewBox="0 0 48 48" fill="none">
-          <rect x="7" y="13" width="31" height="22" rx="7" stroke="currentColor" stroke-width="2.6"/>
-          <rect x="40" y="20" width="4" height="8" rx="2" fill="currentColor"/>
-          <path d="M22.2 17.2l-5.4 8.1h5.1l-1.1 5.9 6.4-9.1h-5.3l.3-4.9z" fill="currentColor"/>
+  <div class="app">
+    <!-- 顶部悬浮极简动作条（全三页常驻；配置修改后在刷新右侧丝滑弹入液态玻璃撤销/保存胶囊） -->
+    <div class="top-actions" id="topActions">
+      <div class="top-badge" id="topBadge">uvctl</div>
+      <div class="top-btn-group" id="topBtnGroup">
+        <div class="top-icon-pair">
+          <button class="coui-icon-btn" id="themeBtn" type="button" aria-label="切换主题" title="切换亮色/暗色">
+            <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2.5v2m0 15v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2.5 12h2m15 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"></path>
+            </svg>
+            <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20.5 13.2A8.5 8.5 0 1 1 10.8 3.5a6.8 6.8 0 0 0 9.7 9.7z"></path>
+            </svg>
+          </button>
+          <button class="coui-icon-btn refresh-btn" id="refreshBtn" type="button" aria-label="刷新状态" title="刷新状态">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 12a8 8 0 1 1-2.34-5.66"></path>
+              <polyline points="20 4 20 9.5 14.5 9.5"></polyline>
+            </svg>
+          </button>
+        </div>
+        <div class="top-save-group" id="topSaveGroup" aria-hidden="true">
+          <button class="coui-icon-btn coui-discard-btn" id="discardBtn" type="button" tabindex="-1" aria-label="撤销未保存修改" title="撤销修改" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 14L4 9l5-5"></path>
+              <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path>
+            </svg>
+          </button>
+          <button class="coui-save-pill" id="saveBtn" type="button" tabindex="-1" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="5 12.5 10 17.5 19 7.5"></polyline>
+            </svg>
+            <span>保存</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 全屏原地交叉淡入淡出页面容器 -->
+    <main class="coui-pages">
+
+      <!-- TAB 0: 首页总览 -->
+      <section class="tab-panel active" id="tab-home" role="tabpanel" aria-labelledby="dock-tab-0">
+        <h1 class="page-title">欧加电池解容</h1>
+
+        <div class="banner-warn" id="legacyBanner" hidden></div>
+
+        <!-- Hero 状态主卡（唯一主控开关：启用解容 / 恢复原厂） -->
+        <section class="coui-card hero-card">
+          <div class="hero-head">
+            <div class="status-circle warn" id="heroCircle">
+              <svg class="st-ico st-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 12.5 10 17.5 19 7.5"></polyline></svg>
+              <svg class="st-ico st-warn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 7v6.5"></path><circle cx="12" cy="17.2" r="1.1" fill="currentColor" stroke="none"></circle></svg>
+              <svg class="st-ico st-err" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"></path></svg>
+            </div>
+            <div class="hero-titles">
+              <div class="hero-main-title" id="heroTitle">正在读取状态…</div>
+              <div class="hero-sub-title" id="heroSub">连接本地守护二进制</div>
+            </div>
+          </div>
+          <div class="coui-divider"></div>
+          <div class="hero-foot">
+            <p class="hero-desc" id="heroDesc">纯用户态覆写关机门槛，免加载模块、零写芯片。</p>
+            <button class="coui-pill-btn" id="heroActionBtn" type="button">刷新</button>
+          </div>
+        </section>
+
+        <!-- 双列 KPI 摘要卡 -->
+        <div class="kpi-grid">
+          <section class="coui-card kpi-card">
+            <div class="kpi-label">生效关机电压</div>
+            <div class="kpi-val"><span id="kpiVbatUv">—</span><small> mV</small></div>
+            <div class="kpi-foot" id="kpiVbatNote">读取中</div>
+          </section>
+          <section class="coui-card kpi-card">
+            <div class="kpi-label">实时电量 / 电压</div>
+            <div class="kpi-val"><span id="kpiSoc">—</span><small>%</small></div>
+            <div class="kpi-foot" id="kpiVoltNote">— mV · —°C</div>
+          </section>
+        </div>
+
+        <!-- 极简设备与电池键值卡 -->
+        <section class="coui-card kv-card">
+          <div class="kv-row">
+            <span class="kv-k">机型</span>
+            <span class="kv-v" id="kvModel">—</span>
+          </div>
+          <div class="kv-row">
+            <span class="kv-k">系统版本</span>
+            <span class="kv-v" id="kvSysVer">—</span>
+          </div>
+          <div class="kv-row">
+            <span class="kv-k">内核模块</span>
+            <span class="kv-v" id="kvKmi">—</span>
+          </div>
+          <div class="kv-row">
+            <span class="kv-k">电量计</span>
+            <span class="kv-v" id="kvGauge">—</span>
+          </div>
+          <div class="kv-row">
+            <span class="kv-k">原厂实时档</span>
+            <span class="kv-v" id="kvOrigDdrc">—</span>
+          </div>
+          <div class="kv-row">
+            <span class="kv-k">剩余 / 真实 FCC</span>
+            <span class="kv-v" id="kvCapacity">—</span>
+          </div>
+          <div class="kv-row">
+            <span class="kv-k">循环 / 深放当量</span>
+            <span class="kv-v" id="kvCycle">—</span>
+          </div>
+        </section>
+      </section>
+
+      <!-- TAB 1: 解容设置 -->
+      <section class="tab-panel" id="tab-control" role="tabpanel" aria-labelledby="dock-tab-1" aria-hidden="true" inert>
+        <h1 class="page-title">解容设置</h1>
+
+        <div class="section-label">运行模式</div>
+        <section class="coui-card list-card">
+          <button class="mode-item" type="button" data-mode="a1">
+            <div class="mode-body">
+              <div class="mode-title">Mode A1 · 纯改关机电压 <span class="mini-tag green">默认</span></div>
+              <div class="mode-desc">免内核模块 · 零写芯片 · 卸载无残留</div>
+            </div>
+            <span class="coui-radio" aria-hidden="true"></span>
+          </button>
+          <div class="list-sep"></div>
+          <button class="mode-item" type="button" data-mode="a2">
+            <div class="mode-body">
+              <div class="mode-title">Mode A2 · 去除渐进锁容</div>
+              <div class="mode-desc">免内核模块 · 恢复新机出厂状态</div>
+            </div>
+            <span class="coui-radio" aria-hidden="true"></span>
+          </button>
+          <div class="list-sep"></div>
+          <button class="mode-item" type="button" data-mode="b">
+            <div class="mode-body">
+              <div class="mode-title">Mode B · 深度解耦校准 <span class="mini-tag amber" id="modeBTag">白名单</span></div>
+              <div class="mode-desc" id="modeBDesc">按需载入 .ko · 切回 A 自动还原并卸载</div>
+            </div>
+            <span class="coui-radio" aria-hidden="true"></span>
+          </button>
+        </section>
+
+        <!-- 动态电压设置区：A1/B 显示调压滑块，A2 自动切换为 0 循环锁定档说明 -->
+        <div class="section-label" id="voltSectionLabel">关机截止电压</div>
+
+        <section class="coui-card slider-card" id="sliderCard">
+          <div class="slider-top">
+            <div class="slider-num"><span id="sliderValText">2800</span><small> mV</small></div>
+            <span class="mini-tag blue" id="rangeTag">2800–3060 mV</span>
+          </div>
+          <div class="slider-sub" id="sliderSubText">零写芯片，仅下调关机判决门槛</div>
+
+          <div class="slider-warn-pill" id="uvWarnPill" hidden>
+            低于本机标称下限 <span id="uvWarnThr">—</span> mV，请确认电芯规格
+          </div>
+
+          <div class="coui-slider-wrap">
+            <input type="range" id="voltSlider" min="2800" max="3060" step="10" value="2800" aria-label="目标关机电压">
+            <div class="slider-ticks">
+              <span id="tickMin">2800</span>
+              <span id="tickMid">标称 —</span>
+              <span id="tickMax">3060</span>
+            </div>
+          </div>
+
+          <div class="preset-row" id="presetRow"></div>
+        </section>
+
+        <section class="coui-card a2-lock-card" id="a2LockCard" hidden>
+          <div class="a2-lock-grid">
+            <div class="a2-lock-cell">
+              <div class="a2-lock-label">锁定关机电压</div>
+              <div class="a2-lock-val"><span id="a2V0Val">—</span><small> mV</small></div>
+            </div>
+            <div class="a2-lock-vsep"></div>
+            <div class="a2-lock-cell">
+              <div class="a2-lock-label">锁定终止电压</div>
+              <div class="a2-lock-val"><span id="a2V1Val">—</span><small> mV</small></div>
+            </div>
+          </div>
+          <div class="a2-lock-foot">按设备树 0 循环原厂档自动锁定，无需手动调压</div>
+        </section>
+
+        <div class="section-label">辅助功能</div>
+        <section class="coui-card list-card">
+          <div class="switch-row">
+            <div class="switch-text">
+              <div class="switch-title">禁止 1% 超级省电</div>
+              <div class="switch-desc">阻止低电量自动进入超级省电模式</div>
+            </div>
+            <label class="coui-switch">
+              <input type="checkbox" id="swPolicy">
+              <span class="coui-switch-track"><span class="coui-switch-thumb"></span></span>
+            </label>
+          </div>
+          <div class="list-sep"></div>
+          <div class="switch-row">
+            <div class="switch-text">
+              <div class="switch-title">真实电量显示 (chip_soc)</div>
+              <div class="switch-desc" id="realSocDesc">Mode A 下建议关闭，防止提前关机</div>
+            </div>
+            <label class="coui-switch">
+              <input type="checkbox" id="swRealSoc">
+              <span class="coui-switch-track"><span class="coui-switch-thumb"></span></span>
+            </label>
+          </div>
+        </section>
+      </section>
+
+      <!-- TAB 2: 诊断与日志 -->
+      <section class="tab-panel" id="tab-diag" role="tabpanel" aria-labelledby="dock-tab-2" aria-hidden="true" inert>
+        <h1 class="page-title">诊断与日志</h1>
+
+        <div class="banner-warn" id="diagLegacyBanner" hidden></div>
+
+        <div class="section-label">当前核心生效链路</div>
+        <section class="coui-card diag-summary-card">
+          <div class="diag-sum-row">
+            <div class="diag-sum-left">
+              <div class="diag-sum-title">实际关机门槛</div>
+              <div class="diag-sum-desc">10 秒欠压关机判决值</div>
+            </div>
+            <div class="diag-sum-right">
+              <div class="diag-sum-val" id="diagSdVal">—</div>
+              <div class="diag-sum-src" id="diagSdSrc">—</div>
+            </div>
+          </div>
+          <div class="list-sep"></div>
+          <div class="diag-sum-row">
+            <div class="diag-sum-left">
+              <div class="diag-sum-title">电量计空电点</div>
+              <div class="diag-sum-desc">0% 锚点与 2% 守卫值</div>
+            </div>
+            <div class="diag-sum-right">
+              <div class="diag-sum-val" id="diagTermVal">—</div>
+              <div class="diag-sum-src" id="diagTermSrc">—</div>
+            </div>
+          </div>
+          <div class="list-sep"></div>
+          <div class="diag-sum-row">
+            <div class="diag-sum-left">
+              <div class="diag-sum-title">vbat_uv 镜像值</div>
+              <div class="diag-sum-desc">系统对外状态读值</div>
+            </div>
+            <div class="diag-sum-right">
+              <div class="diag-sum-val" id="diagSysfsVal">—</div>
+              <div class="diag-sum-src" id="diagSysfsSrc">—</div>
+            </div>
+          </div>
+        </section>
+
+        <div class="section-label">底层 4 路投票器明细</div>
+        <section class="coui-card vot-card" id="votList">
+          <div class="vot-empty">读取中…</div>
+        </section>
+
+        <div class="section-label">工具与关于</div>
+        <section class="coui-card menu-card">
+          <button class="menu-row" id="btnRecon" type="button">
+            <span class="menu-ico ico-green">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="M20 20l-3.8-3.8"></path>
+              </svg>
+            </span>
+            <span class="menu-label">硬件侦察 (recon)</span>
+            <span class="menu-meta">脱敏报告</span>
+            <span class="menu-chevron">›</span>
+          </button>
+          <div class="menu-sep"></div>
+          <button class="menu-row" id="btnLogs" type="button">
+            <span class="menu-ico ico-blue">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 5h14v14H5z"></path>
+                <path d="M8.5 9.5h7M8.5 13h7M8.5 16.5h4"></path>
+              </svg>
+            </span>
+            <span class="menu-label">运行日志</span>
+            <span class="menu-meta" id="logCountMeta">0 行</span>
+            <span class="menu-chevron">›</span>
+          </button>
+          <div class="menu-sep"></div>
+          <button class="menu-row" id="btnAbout" type="button">
+            <span class="menu-ico ico-amber">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path d="M12 11v5"></path>
+                <circle cx="12" cy="8" r="0.9" fill="currentColor" stroke="none"></circle>
+              </svg>
+            </span>
+            <span class="menu-label">关于模块</span>
+            <span class="menu-meta" id="aboutVerMeta">v13.0.0</span>
+            <span class="menu-chevron">›</span>
+          </button>
+        </section>
+      </section>
+
+    </main>
+
+    <!-- 顶部与底部 2 层裁剪递进高斯模糊（等效原 4 层柔焦过渡，减少滚动重采样开销） -->
+    <div class="edge-blur edge-blur-top" aria-hidden="true"><i class="eb-1"></i><i class="eb-2"></i></div>
+    <div class="edge-blur edge-blur-bottom" aria-hidden="true"><i class="eb-1"></i><i class="eb-2"></i></div>
+
+    <!-- COUI 高透液态玻璃悬浮底栏（点击整条回弹 + 按住左右拖移跟手切换） -->
+    <nav class="coui-dock" id="couiDock" role="tablist" aria-label="主导航">
+      <button class="dock-item active" id="dock-tab-0" type="button" data-tab="0" role="tab" aria-selected="true" aria-controls="tab-home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 10.8L12 4l8 6.8V19a1.5 1.5 0 0 1-1.5 1.5h-4.5v-5.5h-4v5.5H5.5A1.5 1.5 0 0 1 4 19z"></path>
         </svg>
-      </div>
-      <div class="brand-text">
-        <h1>一加13解容</h1>
-        <p>uv2800 <span class="sep">·</span> v<span id="verText">—</span></p>
-      </div>
-    </div>
-    <div class="mode-pill offline" id="modePill"><span class="pulse"></span><span id="modeText">连接中</span></div>
-  </header>
-
-  <div class="notices" id="notices" aria-live="polite"></div>
-
-  <div class="error-box" id="errorBox" hidden role="alert">
-    <div class="error-head">
-      <span>操作失败</span>
-      <code id="errorCode">CODE</code>
-      <button class="link" id="errorClose" type="button">关闭</button>
-    </div>
-    <p id="errorText"></p>
+        <span>首页</span>
+      </button>
+      <button class="dock-item" id="dock-tab-1" type="button" data-tab="1" role="tab" aria-selected="false" aria-controls="tab-control">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="4" y1="7" x2="20" y2="7"></line>
+          <circle cx="9" cy="7" r="2.2" fill="currentColor"></circle>
+          <line x1="4" y1="17" x2="20" y2="17"></line>
+          <circle cx="15" cy="17" r="2.2" fill="currentColor"></circle>
+        </svg>
+        <span>解容设置</span>
+      </button>
+      <button class="dock-item" id="dock-tab-2" type="button" data-tab="2" role="tab" aria-selected="false" aria-controls="tab-diag">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        <span>诊断与日志</span>
+      </button>
+    </nav>
   </div>
 
-  <main>
-    <section class="hero card">
-      <div class="hero-main">
-        <div class="soc-line"><span class="soc" id="socValue">—</span><span class="pct" id="socPct"></span></div>
-        <div class="soc-label">电量计真实电量</div>
-        <div class="battery-bar"><span id="batteryFill" style="width:0%"></span></div>
-        <div class="soc-sub">
-          <span>系统显示 <b id="sysSoc">—</b></span>
-          <span id="voltText">—</span>
-          <span id="tempText">—</span>
-        </div>
+  <!-- COUI 底部全宽滑出弹窗 -->
+  <div class="sheet-mask" id="sheetMask" aria-hidden="true">
+    <div class="coui-sheet" id="couiSheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheet-drag-zone" id="sheetDragZone">
+        <div class="sheet-handle"></div>
+        <h2 class="sheet-title" id="sheetTitle">提示</h2>
       </div>
-      <div class="hero-side">
-        <div class="stat">
-          <span class="k" id="heroVsLabel">关机电压 V_s</span>
-          <span class="v"><b id="heroVs">—</b><small>mV</small></span>
-        </div>
-        <div class="stat">
-          <span class="k">ADSP 空电点</span>
-          <span class="v"><b id="heroAdsp">—</b><small>mV</small></span>
-        </div>
-        <div class="stat">
-          <span class="k">剩余电量</span>
-          <span class="v"><b id="heroRm">—</b><small>mAh</small></span>
-        </div>
-        <div class="stat">
-          <span class="k">电量计 FCC</span>
-          <span class="v"><b id="heroFcc">—</b><small>mAh</small></span>
-        </div>
-      </div>
-    </section>
+      <div class="sheet-body" id="sheetBody"></div>
+      <div class="sheet-actions" id="sheetActions"></div>
+    </div>
+  </div>
 
-    <section class="card">
-      <div class="section-head">
-        <div>
-          <h2>关机电压</h2>
-          <p>关机电压按下方自定义值，ADSP自动计算</p>
-        </div>
-        <span class="tag" id="voltageTag">2800–3060</span>
-      </div>
+  <div class="coui-toast" id="couiToast" role="status" aria-live="polite" hidden></div>
 
-      <div class="voltage-row">
-        <div class="big"><span id="voltageValue">2800</span><small>mV</small></div>
-        <div class="derived">ADSP <b id="derivedAdsp">—</b> <span id="derivedUnit"></span></div>
-      </div>
-
-      <input type="range" id="voltageSlider" min="2800" max="3060" step="10" value="2800" aria-label="关机电压">
-
-      <div class="range-labels"><span>2800</span><span>3060</span></div>
-
-      <div class="quick-row">
-        <button class="quick" type="button" data-v="2800">2800</button>
-        <button class="quick" type="button" data-v="2900">2900</button>
-        <button class="quick" type="button" data-v="3000">3000</button>
-        <button class="quick" type="button" data-v="3060">3060</button>
-      </div>
-
-      <button class="btn primary" id="applyBtn" type="button" disabled>应用并重跑 service.sh</button>
-      <p class="hint" id="voltageHint">修改后点击应用立即生效，若 ADSP 写入失败会在下次开机时重试</p>
-    </section>
-
-    <section class="card danger-card">
-      <div class="section-head">
-        <div>
-          <h2 id="restoreTitle">恢复原厂</h2>
-          <p id="restoreDesc">恢复原厂关机电压、电量显示和省电模式策略</p>
-        </div>
-        <span class="tag danger" id="restoreOrigTag">原值 —</span>
-      </div>
-
-      <div class="restore-info">
-        <div><span>当前模式</span><b id="restoreMode">—</b></div>
-        <div><span>电池电压</span><b id="restoreVolt">—</b></div>
-        <div><span>真实电量</span><b id="restoreSoc">—</b></div>
-      </div>
-
-      <label class="check">
-        <input type="checkbox" id="riskCheck">
-        <span>我已知晓：低电量恢复可能让电量计钳位</span>
-      </label>
-
-      <button class="btn danger" id="restoreBtn" type="button" disabled>恢复原厂</button>
-      <p class="hint" id="restoreHint">执行前需确保当前电池电压高于原厂终止电压</p>
-    </section>
-
-    <section class="card">
-      <div class="section-head">
-        <div>
-          <h2>功能</h2>
-          <p>随模块模式自动生效</p>
-        </div>
-      </div>
-
-      <div class="toggle-row">
-        <div class="toggle-text">
-          <b>显示真实电量</b>
-          <span id="realSocHint">开：已去除官方平滑电量显示</span>
-        </div>
-        <button class="switch" id="realSocSwitch" type="button" role="switch" aria-checked="false" aria-label="显示真实电量" disabled><span></span></button>
-      </div>
-
-      <div class="toggle-row">
-        <div class="toggle-text">
-          <b>禁止 1% 强制超级省电</b>
-          <span id="superSaverHint">开：已禁止系统在 1% 时进入超级省电</span>
-        </div>
-        <button class="switch" id="superSaverSwitch" type="button" role="switch" aria-checked="false" aria-label="禁止 1% 强制超级省电" disabled><span></span></button>
-      </div>
-    </section>
-
-    <section class="card">
-      <div class="section-head">
-        <div>
-          <h2>运行状态</h2>
-          <p>只读快照 · 每 9 秒自动刷新</p>
-        </div>
-        <button class="link" id="refreshBtn" type="button" disabled>刷新</button>
-      </div>
-
-      <div class="grid">
-        <div class="cell"><span>ADSP 实际</span><b id="adspActual">—</b></div>
-        <div class="cell"><span>vbat_uv</span><b id="vbatCell">—</b></div>
-        <div class="cell"><span>原值记录</span><b id="origCell">—</b></div>
-        <div class="cell"><span>ADSP 记录</span><b id="adspStateCell">—</b></div>
-        <div class="cell"><span>内核 profile</span><b id="profileCell">—</b></div>
-        <div class="cell"><span>启动路线</span><b id="routeCell">—</b></div>
-        <div class="cell"><span>真实电量绑定</span><b id="bindCell">—</b></div>
-        <div class="cell"><span>超级省电策略</span><b id="policyCell">—</b></div>
-        <div class="cell"><span>剩余电量</span><b id="rmCell">—</b></div>
-        <div class="cell"><span>电量计 FCC</span><b id="fccCell">—</b></div>
-        <div class="cell"><span>循环 / 深放</span><b id="cycleCell">—</b></div>
-        <div class="cell"><span>温度</span><b id="tempCell">—</b></div>
-      </div>
-    </section>
-
-    <details class="card details" id="advanced">
-      <summary><span>高级 / 日志</span><span class="chev">›</span></summary>
-      <div class="adv-grid">
-        <button class="btn ghost" id="refreshBtn2" type="button" disabled>刷新状态</button>
-        <button class="btn ghost" id="logBtn" type="button" disabled>查看日志</button>
-        <button class="btn ghost" id="captureBtn" type="button" disabled>捕获设备指针</button>
-        <button class="btn ghost" id="readAdspBtn" type="button" disabled>只读 ADSP</button>
-      </div>
-      <div class="adv-write">
-        <div class="adv-write-head"><b>手动写 ADSP</b><span>最近读取：<b id="adspReadout">—</b></span></div>
-        <p class="hint">直接写电量计 deep_term_volt，仅用于诊断/验证。范围 2000–5000 mV；写入后会读回校验。日常请用上方 V_s 派生。</p>
-        <div class="adv-write-row">
-          <input class="adv-input" id="adspInput" type="number" inputmode="numeric" min="2000" max="5000" step="10" placeholder="例如 2800">
-          <button class="btn danger" id="writeAdspBtn" type="button" disabled>写入</button>
-        </div>
-        <label class="check adv-check"><input id="adspConfirm" type="checkbox"> 我已知晓：手动写 ADSP 可能影响电量计/关机点</label>
-      </div>
-      <p class="hint adv-hint">捕获设备指针用于越狱/晚加载后的诊断；只读 ADSP 不写值。手动写 ADSP 需要勾选确认。</p>
-      <div class="log-box" id="logBox" hidden>
-        <div class="log-head"><span id="logTitle">uv2800.log · tail 50</span><button class="link" id="closeLog" type="button">收起</button></div>
-        <pre id="logText">—</pre>
-      </div>
-    </details>
-
-    <footer>
-      <p>长期低电压会加速电池老化，请按需调整</p>
-      <p>卸载前请先在 WebUI 中恢复原厂</p>
-      <p class="theme-note">主题跟随系统 · 亮色 / 暗色自动切换</p>
-    </footer>
-  </main>
-</div>
-
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="app.js?v=12"></script>
+  <script src="app.js?v=21"></script>
 </body>
 </html>

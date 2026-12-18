@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Verified 11 GKI core symbol CRCs for 6.18-android17-5-4k (extracted from Oplus Art vendor_dlkm)
+0xd272d446	__stack_chk_fail	vmlinux	EXPORT_SYMBOL
+0x16b5b21d	_printk	vmlinux	EXPORT_SYMBOL
+0xb8c8345a	alt_cb_patch_nops	vmlinux	EXPORT_SYMBOL
+0x8a4521ee	kstrtoint	vmlinux	EXPORT_SYMBOL
+0x8a7493b2	memcpy	vmlinux	EXPORT_SYMBOL
+0x110f4d3a	memset	vmlinux	EXPORT_SYMBOL
+0x60801db3	module_layout	vmlinux	EXPORT_SYMBOL
+0xae2dbea2	param_ops_bool	vmlinux	EXPORT_SYMBOL
+0xae2dbea2	param_ops_int	vmlinux	EXPORT_SYMBOL
+0x100f01ea	register_kprobe	vmlinux	EXPORT_SYMBOL
+0x7ec06b6b	unregister_kprobe	vmlinux	EXPORT_SYMBOL

@@ -1,1 +1,1 @@
-obj-m := uv2800.o
+obj-m := uvctl.o

@@ -1,77 +1,309 @@
-name: Release
-
-# 发布流程：先执行宿主侧离线语法与协议/DT 自检，再从 `模块源目录/` 打包出可刷入的 zip，并作为 Release 资产发布。
-#
-#   · push tag（v*）  → 自检 + 打包 + 建 Release
-#   · 手动触发        → 自检 + 打包，产物在 Actions 的 Artifacts 里
-#
-# 说明：
-#  1) 本工作流【不重新编译内核模块】—— `模块源目录/uv2800.ko` 随仓库提交。
-#     若改动了 `内核源码/uv2800.c`，请先在本地运行 `自动化测试矩阵/build.sh`
-#     （编译并同步新的 `.ko` 进 `模块源目录/`）并提交，再打 tag。
-#     编译步骤见 THIRD-PARTY-NOTICES.md §1.4。
-#  2) 资产名**必须用 ASCII**：softprops/action-gh-release 会把非 ASCII 文件名截坏
-#     （实测 `一加13解容-v11.zip` → `13.-v11.zip`）。zip 内容不受影响，刷入时文件名无所谓。
+name: Build Universal uvctl (Rust + 5-KMI GKI Matrix)
 
 on:
   push:
-    tags: ['v*']
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional tag (e.g. v13.0.0) to publish GitHub Release"
+        required: false
+        default: ""
+      include_experimental:
+        description: "Include experimental 6.1 & 6.18 KMI builds"
+        required: false
+        default: true
+        type: boolean
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    env:
-      LANG: C.UTF-8
-      LC_ALL: C.UTF-8
+  build-rust:
+    name: Rust Static Binary (aarch64-musl)
+    runs-on: ubuntu-24.04
     steps:
-      - name: Checkout
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust stable + clippy + aarch64-unknown-linux-musl
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustup component add clippy
+          rustup target add aarch64-unknown-linux-musl
+
+      - name: Test, lint & cross-compile bin/uvctl
+        run: |
+          bash 自动化测试矩阵/build.sh --rust
+          file 模块源目录/bin/uvctl
+          readelf -l 模块源目录/bin/uvctl
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uvctl-rust-bin
+          path: 模块源目录/bin/uvctl
+          retention-days: 7
+
+  build-ko:
+    name: KMI ${{ matrix.kmi }}
+    runs-on: ubuntu-24.04
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kmi: "6.6-android15-8-4k"
+            repo: "https://github.com/OnePlusOSS/android_kernel_common_oneplus_sm8750.git"
+            branch: "oneplus/sm8750_b_16.0.0_oneplus_13"
+            cfi_cfg: "CONFIG_CFI_CLANG"
+            cfi_norm: "false"
+            ext_modver: "false"
+            kunit: "m"
+            tm_size: "0x600"
+            init_off: "0x188"
+            exit_off: "0x5b8"
+            experimental: false
+
+          - kmi: "6.12-android16-6-4k"
+            repo: "https://github.com/OnePlusOSS/android_kernel_common_oneplus_sm8850.git"
+            branch: "oneplus/sm8850_b_16.0.0_oneplus_15"
+            cfi_cfg: "CONFIG_CFI_CLANG"
+            cfi_norm: "true"
+            ext_modver: "true"
+            kunit: "m"
+            tm_size: "0x640"
+            init_off: "0x188"
+            exit_off: "0x5f8"
+            experimental: false
+
+          - kmi: "6.12-android16-5-4k"
+            repo: "https://github.com/OnePlusOSS/android_kernel_common_oneplus_sm8845.git"
+            branch: "oneplus/sm8845_b_16.0.0_ace_6t"
+            cfi_cfg: "CONFIG_CFI_CLANG"
+            cfi_norm: "true"
+            ext_modver: "true"
+            kunit: "m"
+            tm_size: "0x640"
+            init_off: "0x188"
+            exit_off: "0x5f8"
+            experimental: false
+
+          - kmi: "6.1-android14-11-4k"
+            repo: "https://github.com/aosp-mirror/kernel_common.git"
+            branch: "android14-6.1-lts"
+            override_symvers: "abi/6.1-android14-11-4k.symvers"
+            cfi_cfg: "CONFIG_CFI_CLANG"
+            cfi_norm: "false"
+            ext_modver: "false"
+            kunit: "y"
+            tm_size: "0x440"
+            init_off: ""
+            exit_off: ""
+            experimental: true
+
+          - kmi: "6.18-android17-5-4k"
+            repo: "https://android.googlesource.com/kernel/common"
+            branch: "5489049a844229f181e7a839b9e707e23a78ef19"
+            override_symvers: "abi/6.18-android17-5-4k.symvers"
+            cfi_cfg: "CONFIG_CFI"
+            cfi_norm: "true"
+            ext_modver: "true"
+            kunit: "m"
+            tm_size: "0x680"
+            init_off: "0x178"
+            exit_off: "0x600"
+            experimental: true
+
+    steps:
+      - name: Skip experimental if disabled
+        if: matrix.experimental && github.event_name == 'workflow_dispatch' && !inputs.include_experimental
+        run: exit 0
+
+      - if: "!matrix.experimental || github.event_name != 'workflow_dispatch' || inputs.include_experimental"
         uses: actions/checkout@v4
 
-      - name: 宿主侧语法与离线协议/DT 自检
+      - name: Install LLVM/Clang & Kbuild tools
+        if: "!matrix.experimental || github.event_name != 'workflow_dispatch' || inputs.include_experimental"
         run: |
-          set -euo pipefail
-          for f in 模块源目录/*.sh 模块源目录/lib/*.sh; do
-            sh -n "$f"
-          done
-          node --check 模块源目录/webroot/app.js
-          sh 自动化测试矩阵/dev/webui_host_smoke.sh
-          python3 自动化测试矩阵/dt_inject/run_cases.py
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison flex libelf-dev libdw-dev libssl-dev zlib1g-dev pkg-config kmod cpio dwarves file
+          if sudo apt-get install -y --no-install-recommends clang-19 lld-19 llvm-19; then
+            echo "LLVM_BIN=/usr/lib/llvm-19/bin" >> "$GITHUB_ENV"
+          elif sudo apt-get install -y --no-install-recommends clang-18 lld-18 llvm-18; then
+            echo "LLVM_BIN=/usr/lib/llvm-18/bin" >> "$GITHUB_ENV"
+          else
+            sudo apt-get install -y --no-install-recommends clang lld llvm
+            echo "LLVM_BIN=/usr/bin" >> "$GITHUB_ENV"
+          fi
 
-      - name: 从 模块源目录/ 构建 zip
-        id: build
+      - name: Shallow-clone GKI tree & compile uvctl.ko
+        if: "!matrix.experimental || github.event_name != 'workflow_dispatch' || inputs.include_experimental"
+        env:
+          KMI: ${{ matrix.kmi }}
+          REPO_URL: ${{ matrix.repo }}
+          BRANCH: ${{ matrix.branch }}
+          CFI_CFG: ${{ matrix.cfi_cfg }}
+          CFI_NORM: ${{ matrix.cfi_norm }}
+          EXT_MODVER: ${{ matrix.ext_modver }}
+          KUNIT_MODE: ${{ matrix.kunit }}
+          TM_SIZE: ${{ matrix.tm_size }}
+          INIT_OFF: ${{ matrix.init_off }}
+          EXIT_OFF: ${{ matrix.exit_off }}
+          OVERRIDE_SYMVERS: ${{ matrix.override_symvers }}
         run: |
-          set -euo pipefail
-          VER="$(grep '^version=' 模块源目录/module.prop | cut -d= -f2)"
-          VCODE="$(grep '^versionCode=' 模块源目录/module.prop | cut -d= -f2)"
-          # 资产名固定为 ASCII：action-gh-release 会把非 ASCII 文件名截坏
-          NAME="op13-battery-unlock.zip"
-          rm -f "$NAME"
-          ( cd 模块源目录 && zip -q -r "$GITHUB_WORKSPACE/$NAME" . -x '*.prev' )
-          MD5="$(md5sum "$NAME" | cut -d' ' -f1)"
-          echo "name=$NAME"     >> "$GITHUB_OUTPUT"
-          echo "ver=$VER"       >> "$GITHUB_OUTPUT"
-          echo "vcode=$VCODE"   >> "$GITHUB_OUTPUT"
-          echo "md5=$MD5"       >> "$GITHUB_OUTPUT"
-          echo "=== 产物 ==="
-          ls -la "$NAME"
-          echo "$MD5  $NAME"
+          export PATH="${LLVM_BIN}:$PATH"
+          KT="/tmp/kt_${KMI}"
+          rm -rf "$KT" && mkdir -p "$KT"
+          git -C "$KT" init -q
+          git -C "$KT" remote add origin "$REPO_URL"
+          git -C "$KT" fetch --depth=1 origin "$BRANCH"
+          git -C "$KT" checkout -q FETCH_HEAD
 
-      - name: 上传构建产物
+          make -C "$KT" ARCH=arm64 LLVM=1 gki_defconfig
+          "$KT/scripts/config" --file "$KT/.config" \
+            --disable CONFIG_RUST \
+            --disable CONFIG_ANDROID_BINDER_IPC_RUST \
+            --disable CONFIG_ASHMEM_RUST \
+            --disable CONFIG_RUST_INLINE_HELPERS \
+            --disable CONFIG_MODULE_SIG_PROTECT \
+            --disable CONFIG_MODULE_SIG_ALL
+          if [ -n "$CFI_CFG" ]; then
+            "$KT/scripts/config" --file "$KT/.config" --enable "$CFI_CFG"
+          fi
+          if [ "$KUNIT_MODE" = "y" ]; then
+            "$KT/scripts/config" --file "$KT/.config" --enable CONFIG_KUNIT
+          elif [ "$KUNIT_MODE" = "m" ]; then
+            "$KT/scripts/config" --file "$KT/.config" --module CONFIG_KUNIT
+          fi
+          if [ "$CFI_NORM" = "true" ]; then
+            "$KT/scripts/config" --file "$KT/.config" --enable CONFIG_CFI_ICALL_NORMALIZE_INTEGERS
+          fi
+          if [ "$EXT_MODVER" = "true" ]; then
+            "$KT/scripts/config" --file "$KT/.config" --enable CONFIG_EXTENDED_MODVERSIONS
+          fi
+          make -C "$KT" ARCH=arm64 LLVM=1 olddefconfig
+
+          # Assert critical struct module layout configs took effect
+          [ -n "$CFI_CFG" ] && grep -qx "${CFI_CFG}=y" "$KT/.config"
+          if [ "$KUNIT_MODE" = "y" ] || [ "$KUNIT_MODE" = "m" ]; then
+            grep -qx "CONFIG_KUNIT=${KUNIT_MODE}" "$KT/.config"
+          fi
+          if [ "$EXT_MODVER" = "true" ]; then
+            grep -qx "CONFIG_EXTENDED_MODVERSIONS=y" "$KT/.config"
+          fi
+          rm -rf "$KT/.git"
+
+          HOST_CFLAGS="-Wno-error=incompatible-pointer-types-discards-qualifiers"
+          LOCALVERSION="" make -C "$KT" ARCH=arm64 LLVM=1 \
+            HOSTCFLAGS="$HOST_CFLAGS" \
+            -j"$(nproc)" modules_prepare
+
+          if [ -n "$OVERRIDE_SYMVERS" ] && [ -f "$OVERRIDE_SYMVERS" ]; then
+            python3 tools/gen_symvers.py "$KT" "$KT/Module.symvers" --override "$OVERRIDE_SYMVERS"
+          else
+            python3 tools/gen_symvers.py "$KT" "$KT/Module.symvers"
+          fi
+
+          LOCALVERSION="" \
+          HOSTCFLAGS="$HOST_CFLAGS" \
+          KO_OUT_NAME="$KMI" \
+          EXPECTED_TM_SIZE="$TM_SIZE" \
+          EXPECTED_INIT_OFF="$INIT_OFF" \
+          EXPECTED_EXIT_OFF="$EXIT_OFF" \
+          KT="$KT" LLVM_BIN="$LLVM_BIN" bash 自动化测试矩阵/build.sh --ko
+
+          modinfo "模块源目录/bin/ko/${KMI}.ko"
+
+      - if: "!matrix.experimental || github.event_name != 'workflow_dispatch' || inputs.include_experimental"
         uses: actions/upload-artifact@v4
         with:
-          name: module-zip
-          path: ${{ steps.build.outputs.name }}
+          name: ko-${{ matrix.kmi }}
+          path: 模块源目录/bin/ko/${{ matrix.kmi }}.ko
           if-no-files-found: error
+          retention-days: 7
 
-      - name: 发布 Release（仅 tag 触发）
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+  pack-universal:
+    name: Assemble & Gate-Check Universal Package
+    needs: [build-rust, build-ko]
+    if: always() && needs.build-rust.result == 'success' && needs.build-ko.result == 'success'
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install audit & zip tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends zip binutils mksh nodejs
+
+      - uses: actions/download-artifact@v4
         with:
-          name: 一加13解容 uv2800 v${{ steps.build.outputs.ver }}
-          files: ${{ steps.build.outputs.name }}
-          body_path: RELEASE-NOTES.md
-          generate_release_notes: true
+          path: _ci_artifacts
+
+      - name: Assemble & run all gates
+        run: |
+          mkdir -p 模块源目录/bin/ko
+          cp -f _ci_artifacts/uvctl-rust-bin/uvctl 模块源目录/bin/uvctl
+          chmod 0755 模块源目录/bin/uvctl
+          rm -f 模块源目录/bin/ko/*.ko
+          for kof in _ci_artifacts/ko-*/*.ko; do
+            [ -f "$kof" ] || continue
+            cp -f "$kof" 模块源目录/bin/ko/
+            chmod 0644 "模块源目录/bin/ko/$(basename "$kof")"
+          done
+          for req in 6.6-android15-8-4k.ko 6.12-android16-6-4k.ko 6.12-android16-5-4k.ko; do
+            test -f "模块源目录/bin/ko/$req" || { echo "::error::Missing $req"; exit 1; }
+          done
+
+          MOD_VER="$(awk -F= '$1=="version"{print $2; exit}' 模块源目录/module.prop | tr -d '\r[:space:]')"
+          ZIP_NAME="uvctl-universal-v${MOD_VER}.zip"
+          ZIP_NAME="$ZIP_NAME" bash 自动化测试矩阵/build.sh --pack-only
+          sha256sum "$ZIP_NAME" 模块源目录/bin/uvctl 模块源目录/bin/ko/*.ko > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          echo "MOD_VER=$MOD_VER" >> "$GITHUB_ENV"
+          echo "ZIP_PATH=$ZIP_NAME" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uvctl-universal-v${{ env.MOD_VER }}
+          path: |
+            ${{ env.ZIP_PATH }}
+            SHA256SUMS.txt
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG="$REF_NAME"
+          fi
+          if ! printf '%s\n' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$'; then
+            echo "::error::Invalid release tag format: $TAG"
+            exit 1
+          fi
+          if [ "$TAG" != "v${MOD_VER}" ]; then
+            echo "::error::Tag $TAG does not match module.prop version v${MOD_VER}"
+            exit 1
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP_PATH" SHA256SUMS.txt --clobber
+          else
+            gh release create "$TAG" "$ZIP_PATH" SHA256SUMS.txt \
+              --title "uvctl ${TAG} (Universal Multi-Device COUI)" \
+              --notes-file RELEASE-NOTES.md
+          fi

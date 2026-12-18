@@ -1,6 +1,6 @@
-id=uv2800
-name=一加13解容
-version=12.2
-versionCode=37
-author=枫落1911
-description=关机截止电压自定义（2800~3060mV，默认2800）；关机 votable 锁定为 V_s，电量计学习终止电压按 V_s 自动派生并写入 ADSP；显示真实电量、禁止1%强制进入超级省电（两项可在 WebUI 独立开关，默认开启）。卸载前请保证电量>30%，先在 WebUI 中恢复原厂再卸载
+id=uvctl
+name=欧加电池解容 (uvctl)
+version=13.0.0
+versionCode=40
+author=aapplle
+description=欧加系（一加/OPPO/真我）跨机型硅碳电池关机电压与 DDRC 渐进锁容控制模块（高通+天玑、Linux 6.1–6.18）。统一默认纯用户态免 .ko / 零写电量计，卸载无残留；白名单机型可选多 KMI 内核模块进行电量计学习校准；内置 COUI 风格三页 WebUI 与只读 recon 侦察。

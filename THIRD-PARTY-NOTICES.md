@@ -1,136 +1,69 @@
 # 上游来源与第三方声明（THIRD-PARTY NOTICES）
 
-> 本仓库主体（uv2800 内核模块及其脚本、测试矩阵、文档）以 **GPL-2.0** 发布（全文见 [`LICENSE`](LICENSE)）。
+> 本仓库主体（`uvctl` Rust 主控、内核辅助模块 `uvctl.c`、COUI WebUI、构建脚本与文档）以 **GPL-2.0-only** 发布（全文见 [`LICENSE`](LICENSE)）。
 > 下列第三方组件各自保留其原有许可证，与 GPL-2.0 部分**分区**（独立文件 / 独立进程，属单纯聚合）。
-> 本仓库**不随代码分发**任何第三方源码树或二进制 —— 需要时由脚本按需拉取并校验。
+> 本仓库**不随代码分发**任何第三方源码树、第三方二进制或模块编译产物 —— 需要时由脚本或 GitHub Actions 按需拉取构建。
 
 | 第三方组件 | 许可证 | 获取方式 | 随仓库分发 |
 |---|---|---|---|
-| Linux 内核源码树（编译用） | GPL-2.0 | [`fetch-kernel.sh`](fetch-kernel.sh) | ❌ 否（解压约 1.6 GB） |
-| GhostLock 越狱工具（CLI / 提取器 / App） | **Apache-2.0** | [`自动化测试矩阵/手机测试环境准备/fetch-ghostlock.sh`](自动化测试矩阵/手机测试环境准备/fetch-ghostlock.sh) | ❌ 否（约 7 MB） |
-| 本仓库自研部分（`uv2800.c`、模块脚本、测试矩阵、`tools/glk1_gen.py` 等） | GPL-2.0 | 本仓库 | ✅ 是 |
+| Linux GKI 内核源码树（编译 `uvctl.ko` 用） | GPL-2.0 | [`fetch-kernel.sh`](fetch-kernel.sh) / `.github/workflows/release.yml` | ❌ 否 |
+| GhostLock 越狱工具（CLI / 提取器 / App，可选研究用） | **Apache-2.0** | [`自动化测试矩阵/手机测试环境准备/fetch-ghostlock.sh`](自动化测试矩阵/手机测试环境准备/fetch-ghostlock.sh) | ❌ 否 |
+| 本仓库自研部分（`src/rust/`、`内核源码/uvctl.c`、`模块源目录/`、`tools/gen_symvers.py`、`自动化测试矩阵/build.sh`） | GPL-2.0-only | 本仓库 | ✅ 是 |
 
 ---
 
-# 一、Linux 内核源码树 —— GPL-2.0
+## 一、Linux GKI 内核源码树 —— GPL-2.0
 
-## 1.1 上游仓库（固定版本）
+### 1.1 上游仓库（多世代 GKI 构建链）
 
-| 用途 | 仓库 | 分支 | 固定 commit |
-|---|---|---|---|
-| **编译模块（必需）** | [OnePlusOSS/android_kernel_oneplus_sm8750](https://github.com/OnePlusOSS/android_kernel_oneplus_sm8750) | `oneplus/sm8750_b_16.0.0_oneplus_13` | `6028f47faddaa27700f8dd3a1d83906ea8f27170` |
-| 厂商驱动 + 设备树（阅读/对照用，**非编译必需**） | [OnePlusOSS/android_kernel_modules_and_devicetree_oneplus_sm8750](https://github.com/OnePlusOSS/android_kernel_modules_and_devicetree_oneplus_sm8750) | `oneplus/sm8750_b_16.0.0_oneplus_13` | `d50b305f7da9e14715a25120a4ac7b1a4b8b97c3` |
+| 目标 KMI | 上游仓库 | 分支 / 修订 |
+|---|---|---|
+| `6.6-android15-8-4k`（SM8750，一加 13 / GT7 Pro） | [OnePlusOSS/android_kernel_common_oneplus_sm8750](https://github.com/OnePlusOSS/android_kernel_common_oneplus_sm8750) | `oneplus/sm8750_b_16.0.0_oneplus_13` |
+| `6.12-android16-6-4k`（SM8850） | [OnePlusOSS/android_kernel_common_oneplus_sm8850](https://github.com/OnePlusOSS/android_kernel_common_oneplus_sm8850) | `oneplus/sm8850_b_16.0.0_oneplus_15` |
+| `6.12-android16-5-4k`（SM8845） | [OnePlusOSS/android_kernel_common_oneplus_sm8845](https://github.com/OnePlusOSS/android_kernel_common_oneplus_sm8845) | `oneplus/sm8845_b_16.0.0_ace_6t` |
+| `6.1-android14-11-4k`（实验性） | [aosp-mirror/kernel_common](https://github.com/aosp-mirror/kernel_common) | `android14-6.1-lts` |
+| `6.18-android17-5-4k`（实验性） | [android.googlesource.com/kernel/common](https://android.googlesource.com/kernel/common) | 固定提交见 `.github/workflows/release.yml` |
 
-- **内核版本**：Linux 6.6.118
-- **许可证**：GPL-2.0（树内 `COPYING`：`SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note`）
-- **版权**：归 OnePlus / OPPO 及 Linux 内核贡献者所有；本仓库仅为构建时引用，不主张其版权
+- **许可证**：GPL-2.0（`SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note`）
+- **本地构建（SM8750 6.6）**：
 
-## 1.2 为什么不分发内核树
-
-1. **无必要**：该内核树是 GPL-2.0，且一加官方已在 GitHub 公开发布同一版本；本仓库再分发只是重复镜像。
-2. **体积不可行**：解压后约 1.6 GB。GitHub 硬限制为单文件 100 MB、单次 push 2 GB。
-3. **业界惯例**：内核模块仓库只放模块源码 + 打包脚本，构建时按需拉取内核树（同类项目如 `serein-213/batt-design-override-module` 即"纯 out-of-tree，不污染源码树"）。
-
-## 1.3 拉取
-
-```sh
+```bash
 ./fetch-kernel.sh
-# 默认落到 ./编译用内核树/android_kernel_oneplus_sm8750
+# 首次准备内核树（如需）
+KT="$PWD/编译用内核树/android_kernel_oneplus_sm8750"
+zcat 编译前置/device_config.gz > "$KT/.config"
+make -C "$KT" ARCH=arm64 LLVM=1 olddefconfig modules_prepare
+cp 编译前置/Module.symvers "$KT/Module.symvers"
+
+# 编译静态 Rust 主控 + uvctl.ko + 全套门禁 + 打包 zip
+bash 自动化测试矩阵/build.sh --all --pack
 ```
-
-## 1.4 编译
-
-```sh
-export PATH=/usr/lib/llvm-18/bin:$PATH
-ROOT="$PWD"
-KT="$ROOT/编译用内核树/android_kernel_oneplus_sm8750"
-KB="$ROOT/编译前置"
-
-# 1) 用编译前置里的 device_config 配置内核树（首次需要）
-cp "$KB/device_config" "$KT/.config"
-cd "$KT"
-make ARCH=arm64 LLVM=1 olddefconfig
-make ARCH=arm64 LLVM=1 modules_prepare
-cp "$KB/Module.symvers" "$KT/Module.symvers"
-
-# 2) 编译模块（源码在 内核源码/）
-make ARCH=arm64 LLVM=1 M="$ROOT/内核源码" modules
-llvm-strip --strip-debug "$ROOT/内核源码/uv2800.ko"
-
-# 3) 打包发布 zip（从 模块源目录/ 构建）
-cd "$ROOT/模块源目录" && zip -q -r "$ROOT/一加13解容-v$(grep '^version=' module.prop | cut -d= -f2).zip" .
-```
-
-> 也可以直接用 `自动化测试矩阵/build.sh`（它封装了 2)+3) 两步）。
-
-**产物核验基线**：`.gnu.linkonce.this_module` 节区大小应严格为 `0x600`（1536 字节）。
 
 ---
 
-# 二、GhostLock（越狱工具）—— Apache-2.0
+## 二、GhostLock（越狱工具，可选测试辅助）—— Apache-2.0
 
 | 项 | 值 |
 |---|---|
 | 名称 | GhostLock（GhostLock One-Tap Execution App，CVE-2026-43499） |
 | 上游仓库 | https://github.com/YuKongA/ghostlock-app |
 | 许可证 | **Apache License 2.0**（全文见 [`LICENSES/Apache-2.0.txt`](LICENSES/Apache-2.0.txt)） |
-| 引用版本 | release `pre-release` = **v1.2 (549)**，commit `ff9991b1c33b6e0d0faa60c48658410974b11791` |
-| 版权 | 归 YuKongA 及 GhostLock 贡献者所有 |
+| 校验方式 | 不入库；由 `自动化测试矩阵/手机测试环境准备/fetch-ghostlock.sh` 按官方 SHA256 下载校验 |
 
-## 2.1 本仓库的分发方式：**不分发其二进制**
-
-GhostLock 的 CLI、提取器与 Android App **不包含在本仓库中**。需要时由
-[`自动化测试矩阵/手机测试环境准备/fetch-ghostlock.sh`](自动化测试矩阵/手机测试环境准备/fetch-ghostlock.sh)
-从官方 release 下载，并**强制比对官方 SHA256**：
-
-| 资产 | 官方 SHA256 |
-|---|---|
-| `ghostlock` | `4197e2618dbfe12f1614fdf6f933b5adec59a2e82dd3add5ec2306ddf494a95e` |
-| `ghostlock-extract-linux-x86_64` | `650a0e065f679853bbd96b8973a0181c63a9ad6367fdb6593e55e8efd8bb3d3c` |
-| `GhostLock-release.apk` | `0c7dd5801e172a74b0ae6808825aaf8bd00edbcadd30063ef9c380fc129845cb` |
-
-> 因此 Apache-2.0 §4(a)/(b)/(c) 中"再分发"相关的义务不触发；本节署名仍按上游要求主动提供。
-> 若你通过 `fetch-ghostlock.sh` 取得了这些文件，使用它们时**适用 Apache-2.0 条款**（含 §7 无担保、§6 不授予商标许可）。
-
-## 2.2 上游自身的来源（其 README「Credits & License」）
-
-GhostLock 声明其基于以下 **Apache-2.0** 项目：
-
-- NebuSec/CyberMeowfia — https://github.com/NebuSec/CyberMeowfia
-- JoinChang/ghostlock-oneplus — https://github.com/JoinChang/ghostlock-oneplus
-- x-spy/CVE-2026-43499-popsicle — https://github.com/x-spy/CVE-2026-43499-popsicle
-
-## 2.3 本仓库中属于本项目原创的部分（不受上述许可证约束）
-
-- `自动化测试矩阵/手机测试环境准备/ghostlock-越狱工具/tools/glk1_gen.py`
-- `自动化测试矩阵/手机测试环境准备/ghostlock-越狱工具/tools/decode_glk1.py`
-- `.../profiles/*.bin`、`*.conf`（由上述工具生成/整理；GLK1 格式事实源自上游源码 `src/core/profile/binary.h`）
+本仓库仅在独立测试脚本中通过 `adb` 调用，不链接、不内嵌其代码，与 GPL-2.0-only 主体属单纯聚合。
 
 ---
 
-# 三、许可证兼容性说明
+## 三、仓库目录一览
 
-- 本仓库主体为 **GPL-2.0**。
-- GhostLock 为 **Apache-2.0**：与 GPL-2.0-**only** 对"结合作品"不兼容（与 GPLv3 兼容）。
-  本仓库通过**独立可执行文件 + adb 调用**的方式使用它，属单纯聚合，**不构成结合作品**。
-  ⚠️ 请勿把 GhostLock 的代码链接/内嵌进本模块。
-- 内核源码树为 **GPL-2.0**，与本仓库主体同族，无兼容性问题。
-
----
-
-# 四、仓库目录一览
-
-| 目录/文件 | 说明 |
+| 目录 / 文件 | 说明 |
 |---|---|
-| `模块源目录/` | 模块脚本（`service.sh`/`action.sh`/`log.sh` 等）与 `uv2800.ko` |
-| `内核源码/` | 内核模块源码 `uv2800.c` + `Makefile`（唯一真源） |
-| `编译前置/` | `device_config`、`Module.symvers`、`uvprobe` 探针模块 |
-| `自动化测试矩阵/` | 回归矩阵唯一入口 `run.sh`、兼容性总表、`手机测试环境准备/`、`dt_inject/` |
-| `逆向脚本与产物/` | 逆向分析报告（RE-A ~ RE-F） |
-| `fetch-kernel.sh` | 拉取内核树（见 §一） |
-| `LICENSE` | 本仓库主体许可证（GPL-2.0 全文） |
-| `LICENSES/` | 第三方许可证全文（当前含 Apache-2.0） |
-| `THIRD-PARTY-NOTICES.md` | 本文件 |
-| `编译用内核树/` | **不在仓库内**，由 `fetch-kernel.sh` 生成 |
-
-> `文档/`（README 与项目技术文档）正在撰写，完成后补入本仓库。
+| `src/rust/` | 零外部依赖静态 AArch64 Rust 主控源码（`uvctl` 唯一用户态真源） |
+| `内核源码/` | Mode B 可选内核辅助模块唯一源码 `uvctl.c` + `Makefile` |
+| `模块源目录/` | 通用刷机包骨架（`META-INF/`、`module.prop`、`customize.sh`、4 个 3 行薄壳脚本、COUI `webroot/`）；`bin/uvctl` 与 `bin/ko/*.ko` 为纯构建产出不入库 |
+| `tools/gen_symvers.py` & `abi/` | 从 GKI `abi.stg` 生成 `Module.symvers` 与实验性 KMI CRC 覆写表 |
+| `.github/workflows/release.yml` | 云端 Rust 静态构建 + 5 世代 KMI 内核模块矩阵与全套门禁发布流水线 |
+| `自动化测试矩阵/` | 统一构建/门禁/打包脚本 `build.sh`、`放电监测.sh`、可选环境脚本 |
+| `编译前置/` | SM8750 6.6 本地编译参考配置 `device_config.gz`、`Module.symvers`、`uvprobe.c` |
+| `逆向脚本与产物/` | 历史逆向分析记录 |
+| `fetch-kernel.sh` | 按需拉取本地 SM8750 编译用内核树（落至 `.gitignore` 忽略的 `编译用内核树/`） |
