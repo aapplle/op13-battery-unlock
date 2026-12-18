@@ -51,7 +51,7 @@ jobs:
           retention-days: 7
 
   build-ko:
-    name: KMI ${{ matrix.kmi }}
+    name: KMI ${{ matrix.kmi }}${{ matrix.package && ' (pack)' || ' (check-only)' }}
     runs-on: ubuntu-24.04
     continue-on-error: ${{ matrix.experimental }}
     strategy:
@@ -69,6 +69,7 @@ jobs:
             init_off: "0x188"
             exit_off: "0x5b8"
             experimental: false
+            package: true
 
           - kmi: "6.12-android16-6-4k"
             repo: "https://github.com/OnePlusOSS/android_kernel_common_oneplus_sm8850.git"
@@ -81,6 +82,7 @@ jobs:
             init_off: "0x188"
             exit_off: "0x5f8"
             experimental: false
+            package: false
 
           - kmi: "6.12-android16-5-4k"
             repo: "https://github.com/OnePlusOSS/android_kernel_common_oneplus_sm8845.git"
@@ -93,6 +95,7 @@ jobs:
             init_off: "0x188"
             exit_off: "0x5f8"
             experimental: false
+            package: false
 
           - kmi: "6.1-android14-11-4k"
             repo: "https://github.com/aosp-mirror/kernel_common.git"
@@ -106,6 +109,7 @@ jobs:
             init_off: ""
             exit_off: ""
             experimental: true
+            package: false
 
           - kmi: "6.18-android17-5-4k"
             repo: "https://android.googlesource.com/kernel/common"
@@ -119,6 +123,7 @@ jobs:
             init_off: "0x178"
             exit_off: "0x600"
             experimental: true
+            package: false
 
     steps:
       - name: Skip experimental if disabled
@@ -221,7 +226,8 @@ jobs:
 
           modinfo "模块源目录/bin/ko/${KMI}.ko"
 
-      - if: "!matrix.experimental || github.event_name != 'workflow_dispatch' || inputs.include_experimental"
+      - name: Upload packaged KMI module
+        if: matrix.package
         uses: actions/upload-artifact@v4
         with:
           name: ko-${{ matrix.kmi }}
@@ -254,14 +260,13 @@ jobs:
           cp -f _ci_artifacts/uvctl-rust-bin/uvctl 模块源目录/bin/uvctl
           chmod 0755 模块源目录/bin/uvctl
           rm -f 模块源目录/bin/ko/*.ko
-          for kof in _ci_artifacts/ko-*/*.ko; do
-            [ -f "$kof" ] || continue
-            cp -f "$kof" 模块源目录/bin/ko/
-            chmod 0644 "模块源目录/bin/ko/$(basename "$kof")"
-          done
-          for req in 6.6-android15-8-4k.ko 6.12-android16-6-4k.ko 6.12-android16-5-4k.ko; do
-            test -f "模块源目录/bin/ko/$req" || { echo "::error::Missing $req"; exit 1; }
-          done
+          # Mode B whitelist is currently restricted to 6.6-android15-8-4k devices (OP13 / GT7 Pro);
+          # other KMIs remain in build-ko as compile/ELF regression checks without entering the zip.
+          cp -f _ci_artifacts/ko-6.6-android15-8-4k/6.6-android15-8-4k.ko 模块源目录/bin/ko/6.6-android15-8-4k.ko
+          chmod 0644 模块源目录/bin/ko/6.6-android15-8-4k.ko
+          test -f 模块源目录/bin/ko/6.6-android15-8-4k.ko || { echo "::error::Missing 6.6-android15-8-4k.ko"; exit 1; }
+          KO_COUNT="$(find 模块源目录/bin/ko -maxdepth 1 -name '*.ko' | wc -l)"
+          test "$KO_COUNT" -eq 1 || { echo "::error::Expected exactly 1 packaged .ko, got $KO_COUNT"; exit 1; }
 
           MOD_VER="$(awk -F= '$1=="version"{print $2; exit}' 模块源目录/module.prop | tr -d '\r[:space:]')"
           ZIP_NAME="uvctl-universal-v${MOD_VER}.zip"
